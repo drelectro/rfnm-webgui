@@ -6,12 +6,18 @@
 #include <cstdio>
 #include <vector>
 #include <librfnm/constants.h>
+#include <cstdlib>
 int main() {
 	try {
 		rfnm::device dev(rfnm::TRANSPORT_LOCAL);
 		size_t bsz; uint8_t bpe;
 		dev.set_stream_format(rfnm::STREAM_FORMAT_CS16, &bsz, &bpe);
-		if (auto r = dev.set_samp_rate(61440000)) { printf("lrx_probe: samp_rate fail %d\n", r); return 2; }
+		// LRX_SAMP_RATE=<Hz> overrides the default 61.44 MSPS (e.g. 122880000 = the converter
+		// rate with no VSPA decimation - the ABI-2 M2 acceptance shape, RFNM_XMC docs/vspa-abi2.md)
+		uint64_t samp_rate = 61440000;
+		if (const char *e = getenv("LRX_SAMP_RATE")) samp_rate = strtoull(e, nullptr, 10);
+		printf("lrx_probe: samp_rate %llu\n", (unsigned long long)samp_rate);
+		if (auto r = dev.set_samp_rate(samp_rate)) { printf("lrx_probe: samp_rate fail %d\n", r); return 2; }
 		auto ch = dev.rx_ch_helper(0);
 		// reset first: a previous client (or crash) may have left the channel RF_ON,
 		// and rx_stream::start() refuses busy channels. Then configure only -
